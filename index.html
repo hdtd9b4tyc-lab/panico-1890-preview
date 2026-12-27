@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>PANICO 1890 — 3D Foundation</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17191b;color:#fff;font-family:Inter,system-ui,-apple-system,sans-serif;touch-action:none}
+#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start}
+.brand,.objective{background:#101318d9;border:1px solid #ffffff24;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}
+.brand b{display:block;font-size:12px;letter-spacing:.18em;color:#e8c99a}.brand span{font-size:9px;color:#c1b9ad;letter-spacing:.12em}
+.objective{max-width:48vw;font-size:11px;line-height:1.35;color:#f1e7d8}
+.controls{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 20px}
+#stick{width:128px;height:128px;border-radius:50%;border:1px solid #ffffff55;background:#10131866;backdrop-filter:blur(5px);position:relative;pointer-events:auto}
+#nub{position:absolute;width:52px;height:52px;left:37px;top:37px;border-radius:50%;background:#c59a60c9;border:1px solid #f4d8aa;box-shadow:0 4px 20px #0009}
+.actions{display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:auto}
+button{border:1px solid #f1d09a99;color:#17120c;background:linear-gradient(145deg,#d2a66b,#8d5b31);font-weight:900;box-shadow:0 7px 25px #0008}
+#act{width:76px;height:76px;border-radius:50%;font-size:11px}
+#look,#sprint{width:52px;height:52px;border-radius:50%;font-size:9px;color:#fff;background:#15191ecc;border-color:#ffffff66}#sprint{background:#785334;color:#fff}
+#toast{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#101318ed;border:1px solid #d6b17c99;border-radius:13px;padding:13px 18px;font-size:13px;text-align:center;display:none;max-width:85vw}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(#080a0dcc,#080a0df0);z-index:5}
+.panel{width:min(100%,520px);border:1px solid #d6b17c77;border-radius:22px;background:linear-gradient(145deg,#282019,#111316);padding:26px;box-shadow:0 24px 90px #000b}
+.eyebrow{font-size:10px;letter-spacing:.25em;color:#d8b27b;font-weight:800}.panel h1{font-size:clamp(40px,11vw,64px);line-height:.88;margin:14px 0;color:#f1d2a0;letter-spacing:-.06em}.panel p{color:#d1cbc3;line-height:1.5;font-size:14px}.panel .note{font-size:11px;color:#aaa49b}
+#start{width:100%;padding:16px;border-radius:13px;margin-top:8px;font-size:14px}
+#hint{position:absolute;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 138px);transform:translateX(-50%);font-size:10px;color:#fff9;text-shadow:0 2px 6px #000;white-space:nowrap}
+@media(min-width:800px){.controls{padding:0 34px}#stick{width:140px;height:140px}#nub{left:43px;top:43px}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud">
+ <div class="top">
+  <div class="brand"><b>PANICO 1890</b><span>SAN GIUSEPPE VESUVIANO · 3D BUILD</span></div>
+  <div class="objective" id="objective">Esplora Piazza Garibaldi e raggiungi il Bar Panico.</div>
+ </div>
+ <div id="hint">Trascina il joystick per muoverti · trascina lo schermo per guardarti intorno</div>
+ <div class="controls"><div id="stick"><div id="nub"></div></div><div class="actions"><button id="act">AZIONE</button><button id="sprint">CORRI</button><button id="look">CAMERA</button></div></div>
+ <div id="toast"></div>
+</div>
+<div id="intro"><div class="panel">
+ <div class="eyebrow">PROTOTIPO TECNICO · SCENA 3D REALE</div>
+ <h1>PANICO<br>1890</h1>
+ <p>Una prima base tridimensionale esplorabile di Piazza Garibaldi. Questa build serve a verificare rendering 3D, telecamera in terza persona e controlli touch su iPhone.</p>
+ <p class="note">Non è ancora la versione finale: edifici, personaggio e interni sono placeholder da sostituire con modelli e texture fedeli al luogo reale.</p>
+ <button id="start">ENTRA NELLA SCENA</button>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.querySelector('#view');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9caab2);
+scene.fog=new THREE.Fog(0x9caab2,42,145);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,260);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdce9f2,0x554536,2.0));
+const sun=new THREE.DirectionalLight(0xffdfb1,3.0);
+sun.position.set(-28,42,18);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
+scene.add(sun);
+
+const mat=(color,roughness=.86,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const mats={
+ asphalt:mat(0x333638),stone:mat(0xb5aa98),cream:mat(0xc9b99f),ochre:mat(0xa9825e),
+ plaster:mat(0xcbbda7),dark:mat(0x292827),glass: new THREE.MeshStandardMaterial({color:0x263e48,roughness:.22,metalness:.18}),
+ wood:mat(0x533a2b),gold:mat(0xb98d53,.38,.42),roof:mat(0x65594c),white:mat(0xe4ded2),
+ black:mat(0x17191b),green:mat(0x536b52),red:mat(0x783c31)
+};
+const boxGeo=new THREE.BoxGeometry(1,1,1);
+function box(parent,x,y,z,w,h,d,material,cast=true,receive=true){
+ const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=cast;m.receiveShadow=receive;parent.add(m);return m;
+}
+function cylinder(parent,x,y,z,r1,r2,h,material,segments=12){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+}
+function sphere(parent,x,y,z,r,material,segments=12){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,segments,segments),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+}
+
+// Piazza surface and paving grid
+box(scene,0,-.28,0,120,.5,120,mats.asphalt,false,true);
+const plaza=new THREE.Group();scene.add(plaza);
+for(let x=-42;x<=42;x+=3)for(let z=-34;z<=34;z+=3){
+ const tile=box(plaza,x,-.015,z,2.94,.035,2.94,((x+z)%6===0)?mats.stone:mats.cream,false,true);
+ tile.material=tile.material.clone();
+}
+const roadMark=mat(0xaaa18e);
+for(let z=-28;z<=28;z+=8)box(scene,0,-.01,z,.16,.025,2.2,roadMark,false,false);
+
+// Buildings: varied volumes, recessed windows, balconies, roof parapets
+function building(x,z,w,d,h,wall,seed=0){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(g,0,h/2,0,w,h,d,wall);
+ box(g,0,h+.12,0,w+.35,.24,d+.35,mats.roof);
+ const floors=Math.max(2,Math.floor(h/3.2));
+ const cols=Math.max(2,Math.floor(w/2.6));
+ for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){
+  const wx=-w/2+(c+.5)*w/cols, wy=1.35+f*3.0;
+  box(g,wx,wy,d/2+.025,.92,1.45,.07,mats.dark,false);
+  box(g,wx,wy,d/2+.07,.72,1.22,.035,mats.glass,false);
+  box(g,wx,wy-.82,.12,1.18,.12,.34,mats.stone,false);
+  if((c+f+seed)%3===0){
+   box(g,wx,wy-1.08,d/2+.23,1.25,.12,.42,mats.dark,false);
+   box(g,wx,wy-.52,d/2+.23,1.25,.1,.42,mats.dark,false);
+   box(g,wx-.62,wy-.8,d/2+.23,.1,.65,.42,mats.dark,false);
+   box(g,wx+.62,wy-.8,d/2+.23,.1,.65,.42,mats.dark,false);
+  }
+ }
+ for(let i=0;i<Math.floor(w/4);i++){
+  const xx=-w/2+2+i*4;
+  box(g,xx,h+.42,d/2-.15,.09,.55,.09,mats.white,false);
+ }
+ return g;
+}
+building(-22,-7,18,14,14,mats.plaster,1);
+building(22,-8,20,15,17,mats.ochre,2);
+building(-24,20,17,15,12,mats.cream,3);
+building(23,21,18,14,13,mats.plaster,4);
+building(-42,2,12,45,19,mats.ochre,5);
+building(42,1,12,44,16,mats.cream,6);
+
+// Church landmark across the square: massing, facade, dome and bell tower
+const church=new THREE.Group();church.position.set(0,0,-39);scene.add(church);
+box(church,0,7,0,24,14,9,mat(0xd8d0bd));
+box(church,0,14.4,0,25,.8,10,mats.white);
+for(let x=-8;x<=8;x+=4){
+ cylinder(church,x,6.4,4.7,.48,.48,12,mats.white,16);
+ box(church,x,12,4.8,1.5,1.2,.7,mats.white);
+}
+const ped=new THREE.Mesh(new THREE.ConeGeometry(13,5,3),mats.white);ped.rotation.y=Math.PI/2;ped.position.set(0,16.8,0);church.add(ped);
+cylinder(church,0,19,-.4,5.5,5.5,1.4,mats.roof,24);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(5.2,24,12,0,Math.PI*2,0,Math.PI/2),mat(0x52766d));dome.position.set(0,19.5,-.4);church.add(dome);
+box(church,12,12,-1,4,24,5,mats.plaster);
+box(church,12,24,-1,5,1,6,mats.white);
+const spire=new THREE.Mesh(new THREE.ConeGeometry(2.4,5,4),mats.roof);spire.position.set(12,27,-1);church.add(spire);
+for(let x=-9;x<=9;x+=6){box(church,x,5,4.9,2.5,4,.2,mats.glass,false);}
+
+// Bar Panico building on the piazza edge, with shopfront and sign
+const bar=new THREE.Group();bar.position.set(0,0,13);scene.add(bar);
+box(bar,0,4.7,0,17,9.4,8,mat(0x8c7965));
+box(bar,0,9.55,0,17.4,.35,8.4,mats.roof);
+box(bar,0,7.8,4.08,15.8,1.35,.2,mats.wood);
+box(bar,0,7.8,4.2,14.8,.12,.08,mats.gold);
+const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=160;
+const sc=signCanvas.getContext('2d');sc.fillStyle='#2c2018';sc.fillRect(0,0,1024,160);
+sc.strokeStyle='#c9a36b';sc.lineWidth=7;sc.strokeRect(12,12,1000,136);
+sc.fillStyle='#f0d7a8';sc.font='bold 92px Georgia';sc.textAlign='center';sc.textBaseline='middle';sc.fillText('BAR PANICO 1890',512,82);
+const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBColorSpace;
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(13.5,2.05),new THREE.MeshStandardMaterial({map:signTex,roughness:.75}));
+sign.position.set(0,7.8,4.34);bar.add(sign);
+for(const x of [-5.3,-1.8,1.8,5.3]){
+ box(bar,x,3.1,4.12,2.8,5.8,.18,mats.glass);
+ box(bar,x,3.1,4.23,2.95,.12,.16,mats.gold);
+}
+box(bar,-7.2,2.9,4.18,1.1,5.5,.28,mats.wood);
+box(bar,7.2,2.9,4.18,1.1,5.5,.28,mats.wood);
+box(bar,0,.7,4.45,16,.22,.8,mats.dark);
+
+// Bar interior glimpsed through storefront
+const interior=new THREE.Group();interior.position.set(0,0,13);scene.add(interior);
+box(interior,0,2.2,-2.5,15,4.4,.25,mat(0x3a2a20),false);
+box(interior,0,1.25,1.2,12,.25,1.3,mat(0x6a4830));
+box(interior,0,1.7,.55,12,.8,.18,mats.gold);
+for(let i=0;i<7;i++){cylinder(interior,-5.2+i*1.7,3.35,-2.1,.42,.42,.08,mats.gold,16)}
+// Pastry display cases
+for(let x of [-4.3,0,4.3]){
+ box(interior,x,1.45,2.1,3.2,1.2,1.25,mats.dark);
+ box(interior,x,2.15,2.1,3.05,.08,1.15,mats.glass);
+ for(let i=0;i<5;i++)sphere(interior,x-1.15+i*.57,1.9,2.05,.17,mat(i%2?0xe8c88f:0xd9a85d),10);
+}
+
+// Street furniture, lamps, trees, parked cars
+function lamp(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ cylinder(g,0,3.1,0,.11,.16,6.2,mats.black,10);
+ box(g,0,6.2,0,.75,.13,.5,mats.black);
+ sphere(g,0,6.05,0,.25,mat(0xffdba0,.3),12);
+}
+lamp(-13,5);lamp(14,4);lamp(-30,-18);lamp(31,-17);
+function tree(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ cylinder(g,0,1.6,0,.24,.34,3.2,mat(0x65462f),10);
+ for(let i=0;i<4;i++)sphere(g,Math.sin(i*1.7)*.7,3.5+(i%2)*.55,Math.cos(i*1.7)*.7,1.45,mat(i%2?0x53694c:0x617852),10);
+}
+tree(-34,-19);tree(34,-19);tree(-34,22);tree(34,22);
+function car(x,z,color){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(g,0,.68,0,4.2,.95,2.05,mat(color,.45));
+ box(g,-.15,1.36,-.05,2.25,.8,1.7,mat(0x26343b,.25,.1));
+ for(const wx of [-1.35,1.35])for(const wz of [-1,1]){
+  const wheel=cylinder(g,wx,.42,wz,.43,.43,.22,mats.black,16);wheel.rotation.z=Math.PI/2;
+  cylinder(g,wx,.42,wz*1.02,.2,.2,.235,mat(0x888b8d,.35,.7),16).rotation.z=Math.PI/2;
+ }
+ box(g,2.12,.8,-.62,.08,.2,.45,mat(0xf5dfb2,.25));
+ box(g,2.12,.8,.62,.08,.2,.45,mat(0xf5dfb2,.25));
+}
+car(-13,-12,0x394b59);car(15,-13,0x7d4638);car(-31,11,0x5e625c);
+
+// Player placeholder: articulated primitive body, clearly replaceable with a proper scanned/modelled character
+const player=new THREE.Group();scene.add(player);
+const skin=mat(0xb98463),shirt=mat(0x263b4d),pants=mat(0x25272a),shoe=mat(0x171719),hair=mat(0x211c19);
+const torso= new THREE.Group();torso.position.y=1.25;player.add(torso);
+const body= new THREE.Mesh(new THREE.CapsuleGeometry(.43,.75,5,10),shirt);body.position.y=.2;body.castShadow=true;torso.add(body);
+const head=sphere(torso,0,1.12,0,.32,skin,16);
+sphere(torso,0,1.36,-.015,.33,hair,16);
+for(const x of [-.22,.22]){
+ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.68,4,8),pants);leg.position.set(x,-.62,0);leg.castShadow=true;torso.add(leg);
+ box(torso,x,-1.08,.12,.34,.2,.55,shoe);
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.65,4,8),shirt);arm.position.set(x*2,.18,0);arm.rotation.z=x>0?-.12:.12;arm.castShadow=true;torso.add(arm);
+}
+player.position.set(0,0,29);
+
+// Controls and third-person camera
+const state={started:false,inside:false,run:false,moveX:0,moveY:0,yaw:0,camYaw:0,camPitch:.17,toastTimer:0};
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');
+function stickMove(e){const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),max=42;if(l>max){dx=dx/l*max;dy=dy/l*max}state.moveX=dx/max;state.moveY=dy/max;nub.style.transform='translate('+dx+'px,'+dy+'px)'}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);stickMove(e)});
+stick.addEventListener('pointermove',e=>{if(e.buttons)stickMove(e)});
+function release(){state.moveX=0;state.moveY=0;nub.style.transform=''}
+stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35)return;drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;state.camYaw-=dx*.004;state.camPitch=Math.max(-.05,Math.min(.48,state.camPitch+dy*.0025));drag={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);
+document.querySelector('#look').addEventListener('click',()=>{state.camYaw=0;state.camPitch=.17});
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.display='block';clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.style.display='none',2300)}
+function distanceToBar(){return Math.hypot(player.position.x,player.position.z-13)}
+document.querySelector('#act').addEventListener('click',()=>{
+ if(distanceToBar()<7){toast('Ingresso del Bar Panico — interno da ricostruire con riferimenti fotografici.');}
+ else toast('Avvicinati al Bar Panico per interagire.');
+});
+document.querySelector('#start').addEventListener('click',()=>{state.started=true;document.querySelector('#intro').style.display='none';toast('Piazza Garibaldi · raggiungi il Bar Panico.')});
+const clock=new THREE.Clock();
+const desiredCam=new THREE.Vector3(),lookAt=new THREE.Vector3();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(state.started){
+  const inputX=state.moveX,inputZ=state.moveY;
+  const mag=Math.min(1,Math.hypot(inputX,inputZ));
+  if(mag>.04){
+   const angle=state.camYaw;
+   const forward=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));
+   const right=new THREE.Vector3(Math.cos(angle),0,-Math.sin(angle));
+   const dir=right.multiplyScalar(inputX).add(forward.multiplyScalar(inputZ)).normalize();
+   const speed=state.run?8.3:4.7;
+   player.position.addScaledVector(dir,speed*dt*mag);
+   state.yaw=Math.atan2(dir.x,dir.z);
+   player.rotation.y=THREE.MathUtils.damp(player.rotation.y,state.yaw,10,dt);
+   torso.position.y=1.25+Math.sin(performance.now()*.012)*(mag*.035);
+  }
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-30,42);
+ }
+ const camDistance=7.2;
+ const behind=new THREE.Vector3(Math.sin(state.camYaw)*camDistance,2.9+state.camPitch*5,Math.cos(state.camYaw)*camDistance);
+ desiredCam.copy(player.position).add(behind);
+ camera.position.lerp(desiredCam,1-Math.exp(-5*dt));
+ lookAt.copy(player.position).add(new THREE.Vector3(0,1.55,0));
+ camera.lookAt(lookAt);
+ renderer.render(scene,camera);
+}
+animate();
+document.querySelector('#act').addEventListener('pointerdown',()=>{});
+addEventListener('keydown',e=>{if(e.key==='Shift')state.run=true;if(e.key.toLowerCase()==='e')document.querySelector('#act').click();});
+addEventListener('keyup',e=>{if(e.key==='Shift')state.run=false;});
+const runBtn=document.querySelector('#look');
+runBtn.addEventListener('contextmenu',e=>e.preventDefault());
+document.querySelector('#hint').textContent='Joystick: movimento · trascina la parte destra: visuale · AZIONE: interazione';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));});
+</script>
+</body></html>
