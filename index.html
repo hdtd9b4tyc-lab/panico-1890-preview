@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#111318">
-<title>PANICO 1890 — 3D Foundation</title>
+<title>PANICO 1890 — Piazza Garibaldi</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17191b;color:#fff;font-family:Inter,system-ui,-apple-system,sans-serif;touch-action:none}
 #view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -33,18 +33,18 @@ button{border:1px solid #f1d09a99;color:#17120c;background:linear-gradient(145de
 <div id="view"></div>
 <div id="hud">
  <div class="top">
-  <div class="brand"><b>PANICO 1890</b><span>SAN GIUSEPPE VESUVIANO · 3D BUILD</span></div>
-  <div class="objective" id="objective">Esplora Piazza Garibaldi e raggiungi il Bar Panico.</div>
+  <div class="brand"><b>PANICO 1890</b><span>SAN GIUSEPPE VESUVIANO</span></div>
+  <div class="objective" id="objective">Raggiungi il Bar Panico ed entra.</div>
  </div>
  <div id="hint">Trascina il joystick per muoverti · trascina lo schermo per guardarti intorno</div>
  <div class="controls"><div id="stick"><div id="nub"></div></div><div class="actions"><button id="act">AZIONE</button><button id="sprint">CORRI</button><button id="look">CAMERA</button></div></div>
  <div id="toast"></div>
 </div>
 <div id="intro"><div class="panel">
- <div class="eyebrow">PROTOTIPO TECNICO · SCENA 3D REALE</div>
+ <div class="eyebrow">PANICO 1890 · BUILD ESPLORABILE</div>
  <h1>PANICO<br>1890</h1>
- <p>Una prima base tridimensionale esplorabile di Piazza Garibaldi. Questa build serve a verificare rendering 3D, telecamera in terza persona e controlli touch su iPhone.</p>
- <p class="note">Non è ancora la versione finale: edifici, personaggio e interni sono placeholder da sostituire con modelli e texture fedeli al luogo reale.</p>
+ <p>Esplora la piazza in terza persona, raggiungi il bar e attraversane la soglia per entrare nel locale.</p>
+ <p class="note">Questa è ancora una build di sviluppo: modelli e dettagli architettonici non sono ancora una ricostruzione fedele del luogo.</p>
  <button id="start">ENTRA NELLA SCENA</button>
  </div></div>
 <script type="module">
@@ -239,9 +239,21 @@ document.querySelector('#look').addEventListener('click',()=>{state.camYaw=0;sta
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.display='block';clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.style.display='none',2300)}
 function distanceToBar(){return Math.hypot(player.position.x,player.position.z-13)}
 document.querySelector('#act').addEventListener('click',()=>{
- if(distanceToBar()<7){toast('Ingresso del Bar Panico — interno da ricostruire con riferimenti fotografici.');}
- else toast('Avvicinati al Bar Panico per interagire.');
+ if(!state.inside && distanceToBar()<8){
+  state.inside=true; player.position.set(0,0,16.2); player.rotation.y=Math.PI;
+  bar.visible=false; interior.visible=true;
+  document.querySelector('#objective').textContent='Sei al Bar Panico · esplora il locale.';
+  toast('Sei entrato al Bar Panico.');
+ } else if(state.inside){
+  state.inside=false; player.position.set(0,0,20.5); player.rotation.y=0;
+  bar.visible=true; interior.visible=false;
+  document.querySelector('#objective').textContent='Esplora Piazza Garibaldi e raggiungi il Bar Panico.';
+  toast('Sei tornato in Piazza Garibaldi.');
+ } else toast('Avvicinati all’ingresso del Bar Panico.');
 });
+interior.visible=false;
+document.querySelector('#sprint').addEventListener('pointerdown',e=>{e.preventDefault();state.run=true;});
+for(const ev of ['pointerup','pointercancel','pointerleave']) document.querySelector('#sprint').addEventListener(ev,()=>state.run=false);
 document.querySelector('#start').addEventListener('click',()=>{state.started=true;document.querySelector('#intro').style.display='none';toast('Piazza Garibaldi · raggiungi il Bar Panico.')});
 const clock=new THREE.Clock();
 const desiredCam=new THREE.Vector3(),lookAt=new THREE.Vector3();
@@ -263,7 +275,7 @@ function animate(){
    torso.position.y=1.25+Math.sin(performance.now()*.012)*(mag*.035);
   }
   player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
-  player.position.z=THREE.MathUtils.clamp(player.position.z,-30,42);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,state.inside?11.8:-30,state.inside?17.8:42);
  }
  const camDistance=7.2;
  const behind=new THREE.Vector3(Math.sin(state.camYaw)*camDistance,2.9+state.camPitch*5,Math.cos(state.camYaw)*camDistance);
@@ -279,7 +291,7 @@ addEventListener('keydown',e=>{if(e.key==='Shift')state.run=true;if(e.key.toLowe
 addEventListener('keyup',e=>{if(e.key==='Shift')state.run=false;});
 const runBtn=document.querySelector('#look');
 runBtn.addEventListener('contextmenu',e=>e.preventDefault());
-document.querySelector('#hint').textContent='Joystick: movimento · trascina la parte destra: visuale · AZIONE: interazione';
+document.querySelector('#hint').textContent='Joystick: movimento · trascina a destra: visuale · AZIONE: entra/esci dal bar · CORRI: sprint';
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));});
 </script>
 </body></html>
