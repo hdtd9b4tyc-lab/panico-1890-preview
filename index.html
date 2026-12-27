@@ -227,7 +227,7 @@ torso.visible=false;
 // Asset 3D esterni CC0: caricamento progressivo con fallback della scena.
 const gltfLoader=new GLTFLoader();
 const barAsset=new THREE.Group();barAsset.position.set(0,0,13);scene.add(barAsset);
-const interiorAsset=new THREE.Group();interiorAsset.position.set(0,0,13);scene.add(interiorAsset);
+const interiorAsset=new THREE.Group();interiorAsset.position.set(0,0,13);interiorAsset.visible=false;scene.add(interiorAsset);
 function prepareAsset(root,scale){
  root.scale.setScalar(scale);
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -265,7 +265,7 @@ document.querySelector('#act').addEventListener('click',()=>{
   toast('Sei entrato al Bar Panico.');
  } else if(state.inside){
   state.inside=false; player.position.set(0,0,20.5); player.rotation.y=0;
-  bar.visible=true; barAsset.visible=true; interior.visible=false;interiorAsset.visible=false; interiorAsset.visible=false;
+  bar.visible=true; barAsset.visible=true; interior.visible=false;interiorAsset.visible=false;
   document.querySelector('#objective').textContent='Esplora Piazza Garibaldi e raggiungi il Bar Panico.';
   toast('Sei tornato in Piazza Garibaldi.');
  } else toast('Avvicinati all’ingresso del Bar Panico.');
