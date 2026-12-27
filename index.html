@@ -44,11 +44,12 @@ button{border:1px solid #f1d09a99;color:#17120c;background:linear-gradient(145de
  <div class="eyebrow">PANICO 1890 · BUILD ESPLORABILE</div>
  <h1>PANICO<br>1890</h1>
  <p>Esplora la piazza in terza persona, raggiungi il bar e attraversane la soglia per entrare nel locale.</p>
- <p class="note">Questa è ancora una build di sviluppo: modelli e dettagli architettonici non sono ancora una ricostruzione fedele del luogo.</p>
+ <p class="note">Build di sviluppo con modelli 3D esterni caricati in scena. Il personaggio e gli edifici sono ancora provvisori: non rappresentano ancora la tua foto né una ricostruzione fedele del Bar Panico.</p>
  <button id="start">ENTRA NELLA SCENA</button>
  </div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const root=document.querySelector('#view');
 const scene=new THREE.Scene();
@@ -222,6 +223,24 @@ for(const x of [-.22,.22]){
  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.65,4,8),shirt);arm.position.set(x*2,.18,0);arm.rotation.z=x>0?-.12:.12;arm.castShadow=true;torso.add(arm);
 }
 player.position.set(0,0,29);
+torso.visible=false;
+// Asset 3D esterni CC0: caricamento progressivo con fallback della scena.
+const gltfLoader=new GLTFLoader();
+const barAsset=new THREE.Group();barAsset.position.set(0,0,13);scene.add(barAsset);
+const interiorAsset=new THREE.Group();interiorAsset.position.set(0,0,13);scene.add(interiorAsset);
+function prepareAsset(root,scale){
+ root.scale.setScalar(scale);
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+}
+gltfLoader.load('https://mint.gg/free-3d-models/download/corner-cafe-building.glb',g=>{
+ const model=g.scene;prepareAsset(model,7.2);barAsset.add(model);bar.visible=false;
+},undefined,err=>console.warn('Modello bar non disponibile, uso fallback:',err));
+gltfLoader.load('https://mint.gg/free-3d-models/download/coffee-shop-interior.glb',g=>{
+ const model=g.scene;prepareAsset(model,2.4);model.position.set(0,0.15,0);interiorAsset.add(model);
+},undefined,err=>console.warn('Modello interno non disponibile:',err));
+gltfLoader.load('https://mint.gg/free-3d-models/download/walking-pedestrian-man.glb',g=>{
+ const model=g.scene;prepareAsset(model,1);model.position.set(0,0,0);player.add(model);
+},undefined,err=>{console.warn('Modello personaggio non disponibile, uso placeholder:',err);torso.visible=true;});
 
 // Controls and third-person camera
 const state={started:false,inside:false,run:false,moveX:0,moveY:0,yaw:0,camYaw:0,camPitch:.17,toastTimer:0};
@@ -241,12 +260,12 @@ function distanceToBar(){return Math.hypot(player.position.x,player.position.z-1
 document.querySelector('#act').addEventListener('click',()=>{
  if(!state.inside && distanceToBar()<8){
   state.inside=true; player.position.set(0,0,16.2); player.rotation.y=Math.PI;
-  bar.visible=false; interior.visible=true;
+  bar.visible=false; barAsset.visible=false; interior.visible=true; interiorAsset.visible=true;
   document.querySelector('#objective').textContent='Sei al Bar Panico · esplora il locale.';
   toast('Sei entrato al Bar Panico.');
  } else if(state.inside){
   state.inside=false; player.position.set(0,0,20.5); player.rotation.y=0;
-  bar.visible=true; interior.visible=false;
+  bar.visible=true; barAsset.visible=true; interior.visible=false;interiorAsset.visible=false; interiorAsset.visible=false;
   document.querySelector('#objective').textContent='Esplora Piazza Garibaldi e raggiungi il Bar Panico.';
   toast('Sei tornato in Piazza Garibaldi.');
  } else toast('Avvicinati all’ingresso del Bar Panico.');
